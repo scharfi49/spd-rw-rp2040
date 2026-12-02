@@ -1,0 +1,79 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Install RP2040 core
+        run: |
+          arduino-cli core update-index --additional-urls "$BOARD_URL"
+          arduino-cli core install rp2040:rp2040 --additional-urls "$BOARD_URL"
+        env:
+          BOARD_URL: https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
+
+      - name: Compile
+        run: |
+          arduino-cli compile --fqbn rp2040:rp2040:rpipico --warnings all \
+            --output-dir build SpdReaderWriterRP2040
+          cp build/SpdReaderWriterRP2040.ino.uf2 SpdReaderWriterRP2040.uf2
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpdReaderWriterRP2040-uf2
+          path: SpdReaderWriterRP2040.uf2
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" SpdReaderWriterRP2040.uf2 --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Check Python sources
+        run: python -m py_compile tools/*.py
+
+      - name: Smoke test decoder and translations
+        run: |
+          python - <<'PY'
+          import sys
+          sys.path.insert(0, "tools")
+          from i18n import LANGS, MESSAGES
+          from spd_decode import crc16, decode
+          missing = [k for k, v in MESSAGES.items() for lang in LANGS if lang not in v]
+          assert not missing, f"missing translations: {missing}"
+          d = bytearray(1024)
+          d[1], d[2], d[3], d[4], d[6] = 0x10, 0x12, 0x02, 0x04, 0x20
+          d[20], d[21], d[235] = 0xA0, 0x01, 0x22
+          d[24] = 0x7A; d[25] = 0x0D
+          for off, v in ((30, 16000), (32, 16000), (34, 16000), (36, 32000)):
+              d[off], d[off + 1] = v & 0xFF, v >> 8
+          c = crc16(d[:510]); d[510], d[511] = c & 0xFF, c >> 8
+          for lang in LANGS:
+              f = {x["key"]: x["value"] for x in decode(bytes(d), lang)}
+              assert f["capacity"] == "16 GB" and f["timings"].startswith("40-"), f
+              assert decode(bytes(d), lang)[-2]["status"] == "ok"
+          print("ok")
+          PY
