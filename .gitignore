@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Build output
+build/
+
+# SPD dumps (contain module serial numbers)
+*.bin
+*.spd
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Local Claude Code settings
+.claude/
+
+# ...except the published SPD images
+!spd-dumps/**/*.bin
