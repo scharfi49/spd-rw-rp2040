@@ -1,0 +1,3 @@
+[submodule "external/DDR5SPDEditor"]
+	path = external/DDR5SPDEditor
+	url = https://github.com/edlf/DDR5SPDEditor.git
