@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPD Reader/Writer</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --border: #e2e1dc;
+  --accent: #2f6fd6; --accent-text: #ffffff; --ok: #1f8a4c; --warn: #b7791f; --err: #c2362f;
+  --code-bg: #f1f0ec; --chip: #eceae4;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615; --panel: #1f1f1d; --text: #ecebe6; --muted: #9b9a93; --border: #33332f;
+    --accent: #5b93ef; --accent-text: #0e1420; --ok: #4cc380; --warn: #e3a948; --err: #f06a62;
+    --code-bg: #191918; --chip: #2b2b28;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 16px; font-weight: 600; margin: 0 12px 0 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.dot.on { background: var(--ok); }
+.status { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.spacer { flex: 1; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 16px;
+  padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+section h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+section h2 .spacer { flex: 1; }
+button, select { font: inherit; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.danger { color: var(--err); border-color: var(--err); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+select { min-width: min(260px, 100%); max-width: 100%; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
+.empty { color: var(--muted); font-style: italic; }
+.good { color: var(--ok); } .bad { color: var(--err); } .warn { color: var(--warn); }
+.hex { font-family: var(--mono); font-size: 12px; background: var(--code-bg); border-radius: 8px;
+  padding: 10px; max-height: 420px; overflow: auto; white-space: pre; line-height: 1.55; }
+.hex .off { color: var(--muted); }
+.hex .asc { color: var(--muted); }
+.blocks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.block { border: 1px solid var(--border); border-radius: 7px; padding: 6px 4px; text-align: center;
+  font-size: 12px; cursor: pointer; background: var(--panel); color: var(--text); }
+.block small { display: block; color: var(--muted); font-size: 10px; }
+.block.locked { background: color-mix(in srgb, var(--err) 14%, var(--panel)); border-color: var(--err); }
+.note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--border); }
+td:last-child { font-family: var(--mono); text-align: right; }
+.logbox { font-family: var(--mono); font-size: 12px; background: var(--code-bg); border-radius: 8px;
+  padding: 8px 10px; height: calc(100vh - 190px); min-height: 300px; overflow: auto; }
+.logline { display: grid; grid-template-columns: 62px 52px 1fr; gap: 6px; padding: 1px 0; }
+.logline .t { color: var(--muted); }
+.lv-TX { color: var(--accent); } .lv-RX { color: #8a5cd6; } .lv-OK { color: var(--ok); }
+.lv-ERROR { color: var(--err); } .lv-WARN, .lv-ALERT { color: var(--warn); } .lv-INFO { color: var(--muted); }
+.logline .m { word-break: break-all; }
+label.chk { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; cursor: pointer; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 10px 16px;
+  border-radius: 8px; background: var(--text); color: var(--bg); opacity: 0; transition: opacity .2s;
+  pointer-events: none; max-width: 90vw; }
+.toast.show { opacity: 1; }
+.busy { opacity: .6; pointer-events: none; }
+.lang { min-width: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SPD Reader/Writer</h1>
+  <select id="port"></select>
+  <button id="refreshPorts" data-i18n-title="refreshPorts">↻</button>
+  <button id="connect" class="primary" data-i18n="connect"></button>
+  <button id="disconnect" hidden data-i18n="disconnect"></button>
+  <div class="spacer"></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText"></span></div>
+  <select id="lang" class="lang" data-i18n-title="language"></select>
+</header>
+
+<main>
+  <div class="col">
+    <section>
+      <h2><span data-i18n="secModule"></span> <span class="spacer"></span>
+        <button id="btnInfo" data-need-conn data-i18n="check"></button></h2>
+      <dl class="kv" id="info"><dd class="empty" data-i18n="infoEmpty"></dd></dl>
+    </section>
+
+    <section>
+      <h2><span data-i18n="secSpd"></span> <span class="spacer"></span>
+        <button id="btnRead" class="primary" data-need-conn data-i18n="read"></button>
+        <button id="btnSave" disabled data-i18n="saveBin"></button>
+      </h2>
+      <dl class="kv" id="decoded"><dd class="empty" data-i18n="noData"></dd></dl>
+      <details style="margin-top:12px"><summary data-i18n="hexView"></summary>
+        <div class="hex" id="hex"></div>
+      </details>
+    </section>
+
+    <section>
+      <h2><span data-i18n="secRegs"></span> <span class="spacer"></span>
+        <button id="btnRegs" data-need-conn data-i18n="read"></button></h2>
+      <table id="regs"><tr><td class="empty" data-i18n="noData"></td></tr></table>
+    </section>
+
+    <section>
+      <h2><span data-i18n="secRswp"></span> <span class="spacer"></span>
+        <button id="btnRswp" data-need-conn data-i18n="read"></button>
+        <button id="btnRswpClear" class="danger" data-need-conn data-i18n="clearAll"></button>
+      </h2>
+      <div class="blocks" id="blocks"></div>
+      <p class="note" data-i18n="rswpNote"></p>
+    </section>
+
+    <section>
+      <h2 data-i18n="secWrite"></h2>
+      <div class="row">
+        <input type="file" id="file" accept=".bin,.spd,application/octet-stream">
+        <button id="btnWrite" class="danger" data-need-conn disabled data-i18n="writeModule"></button>
+      </div>
+      <p class="note" id="fileInfo"></p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section>
+      <h2>Log <span class="spacer"></span>
+        <label class="chk"><input type="checkbox" id="verbose" checked> <span data-i18n="usbTraffic"></span></label>
+        <label class="chk"><input type="checkbox" id="autoscroll" checked> <span data-i18n="autoscroll"></span></label>
+        <button id="btnClearLog" data-i18n="clear"></button>
+      </h2>
+      <div class="logbox" id="log"></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+// -= Translations (base language: English). Add a language by adding a key here
+//    and the same code to LANGS/MESSAGES in tools/i18n.py. =-
+const I18N = {
+  en: {
+    _name: "English",
+    refreshPorts: "Refresh port list", connect: "Connect", disconnect: "Disconnect",
+    disconnected: "Disconnected", connectedTo: "Connected: {port}", language: "Language",
+    noPorts: "No ports – plug in the Pico", choosePort: "Choose a port",
+    secModule: "Module", check: "Check", infoEmpty: "Connect to the device and click “Check”.",
+    secSpd: "SPD contents", read: "Read", saveBin: "Save .bin", noData: "No data yet.", hexView: "Hex view",
+    secRegs: "SPD5 hub registers", secRswp: "Write protection (RSWP)", clearAll: "Clear all",
+    rswpNote: "Each block is 64 bytes. Click an unlocked block to lock it. Clearing protection works only in offline mode (HSA tied to GND).",
+    secWrite: "Write SPD", writeModule: "Write to module",
+    fileHint: "Choose a .bin file matching the SPD size (1024 B for DDR5). Only changed pages are written, then the result is verified. Make a backup with “Save .bin” first.",
+    usbTraffic: "USB traffic", autoscroll: "autoscroll", clear: "Clear",
+    infoFirmware: "Firmware", infoAddrs: "SPD addresses", infoNoAddr: "none – module inserted? 5 V?",
+    infoSize: "SPD size", infoOffline: "Offline mode (HSA=GND)", infoRswp: "RSWP clearing",
+    unavailable: "unavailable", yes: "yes", no: "no", offlineDdr5: "DDR5 (offline mode)",
+    locked: "locked", free: "free", bytes: "Bytes {a}–{b}",
+    confirmLock: "Lock writes to block {b} (bytes {a}–{c})?",
+    confirmClear: "Clear write protection from all 16 blocks?",
+    cleared: "Protection cleared", clearFailed: "Could not clear protection",
+    confirmWrite: "Write {n} B to the module SPD? This cannot be undone without a backup.",
+    written: "Wrote {pages} pages, verification OK",
+    reg0: "type (MSB)", reg1: "type (LSB)", reg11: "page", reg12: "WP blocks 0-7",
+    reg13: "WP blocks 8-15", reg18: "configuration", reg48: "status", reg52: "errors",
+  },
+  pl: {
+    _name: "Polski",
+    refreshPorts: "Odśwież listę portów", connect: "Połącz", disconnect: "Rozłącz",
+    disconnected: "Rozłączono", connectedTo: "Połączono: {port}", language: "Język",
+    noPorts: "Brak portów – podłącz Pico", choosePort: "Wybierz port",
+    secModule: "Moduł", check: "Sprawdź", infoEmpty: "Połącz się z urządzeniem i kliknij „Sprawdź”.",
+    secSpd: "Zawartość SPD", read: "Odczytaj", saveBin: "Zapisz .bin", noData: "Brak odczytu.", hexView: "Podgląd hex",
+    secRegs: "Rejestry huba SPD5", secRswp: "Ochrona zapisu (RSWP)", clearAll: "Zdejmij wszystkie",
+    rswpNote: "Każdy blok to 64 bajty. Kliknij odblokowany blok, aby go zablokować. Zdjęcie blokady działa tylko w trybie offline (HSA na GND).",
+    secWrite: "Zapis SPD", writeModule: "Zapisz do kości",
+    fileHint: "Wybierz plik .bin o rozmiarze SPD (1024 B dla DDR5). Zapisywane są tylko zmienione strony, potem następuje weryfikacja. Najpierw zrób kopię przyciskiem „Zapisz .bin”.",
+    usbTraffic: "ruch USB", autoscroll: "przewijaj", clear: "Wyczyść",
+    infoFirmware: "Firmware", infoAddrs: "Adresy SPD", infoNoAddr: "brak – kość włożona? 5 V?",
+    infoSize: "Rozmiar SPD", infoOffline: "Tryb offline (HSA=GND)", infoRswp: "Zdejmowanie RSWP",
+    unavailable: "niedostępne", yes: "tak", no: "nie", offlineDdr5: "DDR5 (tryb offline)",
+    locked: "zablokowany", free: "wolny", bytes: "Bajty {a}–{b}",
+    confirmLock: "Zablokować zapis bloku {b} (bajty {a}–{c})?",
+    confirmClear: "Zdjąć ochronę zapisu ze wszystkich 16 bloków?",
+    cleared: "Ochrona zdjęta", clearFailed: "Nie udało się zdjąć ochrony",
+    confirmWrite: "Zapisać {n} B do SPD kości? Tej operacji nie da się cofnąć bez kopii.",
+    written: "Zapisano {pages} stron, weryfikacja OK",
+    reg0: "typ (MSB)", reg1: "typ (LSB)", reg11: "strona", reg12: "WP bloki 0-7",
+    reg13: "WP bloki 8-15", reg18: "konfiguracja", reg48: "status", reg52: "błędy",
+  },
+};
+const BASE_LANG = "en";
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
+
+let lang = storeGet("lang") ||
+  (I18N[(navigator.language || "").slice(0, 2)] ? navigator.language.slice(0, 2) : BASE_LANG);
+if (!I18N[lang]) lang = BASE_LANG;
+
+function tr(key, params = {}) {
+  const s = I18N[lang][key] ?? I18N[BASE_LANG][key] ?? key;
+  return s.replace(/\{(\w+)\}/g, (_, p) => params[p] ?? "");
+}
+
+const $ = id => document.getElementById(id);
+let connected = false, port = null, lastLogId = 0, lastDump = null, fileData = null, fileName = null;
+let lastInfo = null, lastDecoded = null, lastRegs = null, lastBlocks = null;
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500);
+}
+
+async function api(path, body) {
+  const opt = {headers: {"X-Lang": lang}};
+  if (body !== undefined) {
+    opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opt);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+async function guarded(btn, fn) {
+  btn.classList.add("busy");
+  try { await fn(); } catch (e) { toast(e.message); await refreshStatus(); }
+  finally { btn.classList.remove("busy"); }
+}
+
+// -= Rendering (all of it can be re-run after a language change) =-
+
+function applyStatic() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = tr(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = tr(el.dataset.i18nTitle); });
+}
+
+function setConnected(st) {
+  connected = st.connected; port = st.port;
+  $("dot").classList.toggle("on", connected);
+  $("statusText").textContent = connected ? tr("connectedTo", {port}) : tr("disconnected");
+  $("connect").hidden = connected; $("disconnect").hidden = !connected;
+  $("port").disabled = connected;
+  document.querySelectorAll("[data-need-conn]").forEach(b => {
+    b.disabled = !connected || (b.id === "btnWrite" && !fileData);
+  });
+}
+
+async function refreshStatus() { setConnected(await api("/api/status")); }
+
+async function loadPorts() {
+  const {ports} = await api("/api/ports");
+  const sel = $("port"), prev = sel.value; sel.innerHTML = "";
+  if (!ports.length) {
+    const o = document.createElement("option"); o.value = ""; o.textContent = tr("noPorts"); sel.appendChild(o);
+  }
+  ports.forEach(p => {
+    const o = document.createElement("option");
+    o.value = p.device; o.textContent = (p.pico ? "★ " : "") + p.device + (p.desc ? ` – ${p.desc}` : "");
+    sel.appendChild(o);
+  });
+  if (prev && ports.some(p => p.device === prev)) sel.value = prev;
+}
+
+// rows: [{label, value, status}]
+function kv(el, rows) {
+  el.innerHTML = "";
+  for (const r of rows) {
+    const dt = document.createElement("dt"); dt.textContent = r.label;
+    const dd = document.createElement("dd"); dd.textContent = r.value;
+    if (r.status === "ok") dd.className = "good";
+    if (r.status === "bad") dd.className = "bad";
+    el.append(dt, dd);
+  }
+}
+
+function renderInfo() {
+  const i = lastInfo; if (!i) return;
+  const yn = v => v === undefined ? "–" : v ? tr("yes") : tr("no");
+  const rs = [];
+  if (i.rswp_report & 0x20) rs.push(tr("offlineDdr5"));
+  if (i.rswp_report & 0x10) rs.push("DDR4");
+  if (i.rswp_report & 0x08) rs.push("DDR3");
+  kv($("info"), [
+    {label: tr("infoFirmware"), value: i.version},
+    {label: tr("infoAddrs"), value: i.addrs.length ? i.addrs.join(", ") : tr("infoNoAddr"),
+     status: i.addrs.length ? null : "bad"},
+    {label: "DDR5", value: yn(i.ddr5)},
+    {label: tr("infoSize"), value: i.size ? `${i.size} B` : "–"},
+    {label: tr("infoOffline"), value: yn(i.offline_mode)},
+    {label: tr("infoRswp"), value: rs.join(", ") || tr("unavailable")},
+  ]);
+}
+
+function renderRegs() {
+  if (!lastRegs) return;
+  $("regs").innerHTML = "";
+  lastRegs.forEach(r => {
+    const row = $("regs").insertRow();
+    row.insertCell().textContent = `MR${r.reg}`;
+    row.insertCell().textContent = tr(`reg${r.reg}`);
+    row.insertCell().textContent = "0x" + r.value.toString(16).toUpperCase().padStart(2, "0");
+  });
+}
+
+function hexView(bytes) {
+  const lines = [];
+  for (let o = 0; o < bytes.length; o += 16) {
+    const row = bytes.slice(o, o + 16);
+    const hex = Array.from(row, b => b.toString(16).padStart(2, "0")).join(" ");
+    const asc = Array.from(row, b => b >= 32 && b < 127 ? String.fromCharCode(b) : ".").join("")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    lines.push(`<span class="off">${o.toString(16).padStart(3, "0")}</span>  ${hex}  <span class="asc">${asc}</span>`);
+  }
+  $("hex").innerHTML = lines.join("\n");
+}
+
+function renderBlocks() {
+  const el = $("blocks"); el.innerHTML = "";
+  for (let b = 0; b < 16; b++) {
+    const d = document.createElement("div");
+    const locked = lastBlocks ? lastBlocks[b] : null;
+    const a = b * 64, c = b * 64 + 63;
+    d.className = "block" + (locked ? " locked" : "");
+    d.innerHTML = `${b}<small></small>`;
+    d.lastChild.textContent = locked === null ? "?" : locked ? tr("locked") : tr("free");
+    d.title = tr("bytes", {a, b: c});
+    d.onclick = () => {
+      if (!connected || locked !== false) return;
+      if (!confirm(tr("confirmLock", {b, a, c}))) return;
+      guarded(d, async () => { await api("/api/rswp/set", {block: b}); await readRswp(); });
+    };
+    el.appendChild(d);
+  }
+}
+
+function renderFileInfo() {
+  $("fileInfo").textContent = fileData ? `${fileName}: ${fileData.length} B` : tr("fileHint");
+}
+
+async function readRswp() { lastBlocks = (await api("/api/rswp")).blocks; renderBlocks(); }
+
+function fillLangSelect() {
+  const sel = $("lang"); sel.innerHTML = "";
+  for (const [code, d] of Object.entries(I18N)) {
+    const o = document.createElement("option"); o.value = code; o.textContent = d._name; sel.appendChild(o);
+  }
+  sel.value = lang;
+}
+
+async function setLang(code) {
+  lang = I18N[code] ? code : BASE_LANG;
+  storeSet("lang", lang);
+  applyStatic(); setConnected({connected, port}); renderInfo(); renderRegs(); renderBlocks(); renderFileInfo();
+  loadPorts().catch(() => {});
+  // log and decoded SPD are translated on the server
+  $("log").innerHTML = ""; lastLogId = 0;
+  if (lastDump) {
+    const hex = Array.from(lastDump, b => b.toString(16).padStart(2, "0")).join("");
+    lastDecoded = (await api("/api/decode", {data: hex})).decoded;
+    kv($("decoded"), lastDecoded);
+  }
+}
+
+async function pollLog() {
+  try {
+    const {items} = await api(`/api/log?since=${lastLogId}`);
+    const box = $("log");
+    for (const it of items) {
+      lastLogId = it.id;
+      const line = document.createElement("div");
+      line.className = "logline";
+      line.innerHTML = `<span class="t"></span><span class="lv-${it.level}"></span><span class="m"></span>`;
+      line.children[0].textContent = it.t;
+      line.children[1].textContent = it.level;
+      line.children[2].textContent = it.msg;
+      box.appendChild(line);
+    }
+    while (box.children.length > 1500) box.removeChild(box.firstChild);
+    if (items.length && $("autoscroll").checked) box.scrollTop = box.scrollHeight;
+    if (items.some(i => i.status)) refreshStatus();
+  } catch (e) { /* server temporarily unavailable */ }
+  setTimeout(pollLog, 500);
+}
+
+// -= Actions =-
+
+$("lang").onchange = () => setLang($("lang").value).catch(e => toast(e.message));
+$("refreshPorts").onclick = () => loadPorts().catch(e => toast(e.message));
+$("connect").onclick = e => guarded(e.target, async () => {
+  if (!$("port").value) throw new Error(tr("choosePort"));
+  setConnected(await api("/api/connect", {port: $("port").value}));
+  $("btnInfo").click();
+});
+$("disconnect").onclick = e => guarded(e.target, async () => setConnected(await api("/api/disconnect", {})));
+
+$("btnInfo").onclick = e => guarded(e.target, async () => {
+  lastInfo = await api("/api/info"); renderInfo();
+});
+
+$("btnRead").onclick = e => guarded(e.target, async () => {
+  const r = await api("/api/read");
+  lastDump = Uint8Array.from(r.data.match(/../g).map(h => parseInt(h, 16)));
+  lastDecoded = r.decoded;
+  kv($("decoded"), lastDecoded);
+  hexView(lastDump);
+  $("btnSave").disabled = false;
+});
+
+$("btnSave").onclick = () => {
+  if (!lastDump) return;
+  const field = k => (lastDecoded || []).find(f => f.key === k)?.value || "";
+  const part = String(field("part") || "spd").replace(/[^\w.-]+/g, "_");
+  const serial = String(field("serial")).replace(/[^\w]+/g, "");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lastDump], {type: "application/octet-stream"}));
+  a.download = serial ? `${part}_${serial}.bin` : `${part}.bin`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+$("btnRegs").onclick = e => guarded(e.target, async () => {
+  lastRegs = (await api("/api/regs")).regs; renderRegs();
+});
+
+$("btnRswp").onclick = e => guarded(e.target, readRswp);
+$("btnRswpClear").onclick = e => {
+  if (!confirm(tr("confirmClear"))) return;
+  guarded(e.target, async () => {
+    const r = await api("/api/rswp/clear", {});
+    toast(r.ok ? tr("cleared") : tr("clearFailed"));
+    await readRswp();
+  });
+};
+
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  fileData = f ? new Uint8Array(await f.arrayBuffer()) : null;
+  fileName = f ? f.name : null;
+  renderFileInfo();
+  setConnected({connected, port});
+};
+
+$("btnWrite").onclick = e => {
+  if (!fileData) return;
+  if (!confirm(tr("confirmWrite", {n: fileData.length}))) return;
+  guarded(e.target, async () => {
+    let bin = ""; fileData.forEach(b => bin += String.fromCharCode(b));
+    const r = await api("/api/write", {data: btoa(bin)});
+    toast(tr("written", {pages: r.pages}));
+  });
+};
+
+$("verbose").onchange = () => api("/api/verbose", {on: $("verbose").checked}).catch(e => toast(e.message));
+$("btnClearLog").onclick = () => { $("log").innerHTML = ""; };
+
+fillLangSelect();
+applyStatic();
+setConnected({connected: false, port: null});
+renderBlocks();
+renderFileInfo();
+loadPorts().then(refreshStatus).catch(e => toast(e.message));
+pollLog();
+</script>
+</body>
+</html>
