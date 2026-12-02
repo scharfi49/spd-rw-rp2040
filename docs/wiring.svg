@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" font-family="Helvetica, Arial, sans-serif">
+  <style>
+    .w { stroke: #1f5f99; stroke-width: 3; fill: none; }
+    .box { fill: #fbf8ea; stroke: #7a2b2b; stroke-width: 3; }
+    .part { fill: #ffffff; stroke: #7a2b2b; stroke-width: 3; }
+    .pin { font-size: 20px; fill: #1d1d1b; }
+    .net { font-size: 18px; fill: #1f5f99; font-weight: bold; }
+    .ref { font-size: 18px; fill: #7a2b2b; }
+    .title { font-size: 26px; font-weight: bold; fill: #1d1d1b; }
+    .note { font-size: 18px; fill: #3a3a36; }
+    .dot { fill: #1f5f99; }
+  </style>
+  <rect width="1600" height="1000" fill="#ffffff"/>
+
+  <!-- Raspberry Pi Pico -->
+  <rect class="box" x="80" y="120" width="250" height="660" rx="8"/>
+  <text class="title" x="205" y="105" text-anchor="middle">Raspberry Pi Pico</text>
+  <text class="pin" x="318" y="187" text-anchor="end">VBUS (40)</text>
+  <text class="pin" x="318" y="307" text-anchor="end">3V3 OUT (36)</text>
+  <text class="pin" x="318" y="407" text-anchor="end">GP4 (6)</text>
+  <text class="pin" x="318" y="487" text-anchor="end">GP5 (7)</text>
+  <text class="pin" x="318" y="587" text-anchor="end">GP14 (19)</text>
+  <text class="pin" x="318" y="697" text-anchor="end">GND (38)</text>
+  <text class="note" x="100" y="760">USB → computer</text>
+
+  <!-- DDR5 UDIMM -->
+  <rect class="box" x="1230" y="120" width="300" height="660" rx="8"/>
+  <text class="title" x="1380" y="105" text-anchor="middle">DDR5 UDIMM slot</text>
+  <text class="pin" x="1242" y="187">VIN_BULK (1, 145, 146)</text>
+  <text class="pin" x="1242" y="407">HSDA (5)</text>
+  <text class="pin" x="1242" y="487">HSCL (4)</text>
+  <text class="pin" x="1242" y="587">PWR_EN (151)</text>
+  <text class="pin" x="1242" y="647">HSA (148)</text>
+  <text class="pin" x="1242" y="697">VSS (6, 8, 150, 153…)</text>
+  <text class="pin" x="1242" y="747">PWR_GOOD (147)</text>
+
+  <!-- VBUS 5 V -> VIN_BULK, C1 10 uF, C2 100 nF -->
+  <path class="w" d="M330 180 H1230"/>
+  <text class="net" x="560" y="170">+5V (VBUS → VIN_BULK)</text>
+  <circle class="dot" cx="900" cy="180" r="6"/>
+  <circle class="dot" cx="1020" cy="180" r="6"/>
+  <path class="w" d="M900 180 V228 M900 242 V280 M1020 180 V228 M1020 242 V280"/>
+  <path class="w" d="M876 228 H924 M876 242 H924 M996 228 H1044 M996 242 H1044" stroke="#7a2b2b"/>
+  <text class="ref" x="860" y="230" text-anchor="end">C1</text>
+  <text class="ref" x="860" y="252" text-anchor="end">10 µF</text>
+  <text class="ref" x="1056" y="230">C2</text>
+  <text class="ref" x="1056" y="252">100 nF</text>
+  <path class="w" d="M884 280 H916 M890 288 H910 M896 296 H904 M1004 280 H1036 M1010 288 H1030 M1016 296 H1024"/>
+
+  <!-- 3V3 rail and I2C pull-ups -->
+  <path class="w" d="M330 300 H720"/>
+  <text class="net" x="400" y="290">+3.3V</text>
+  <circle class="dot" cx="620" cy="300" r="6"/>
+  <path class="w" d="M620 300 V330 M620 370 V400"/>
+  <rect class="part" x="610" y="330" width="20" height="40"/>
+  <text class="ref" x="600" y="345" text-anchor="end">R1</text>
+  <text class="ref" x="600" y="367" text-anchor="end">2.2k</text>
+  <path class="w" d="M720 300 V420 M720 460 V480"/>
+  <rect class="part" x="710" y="420" width="20" height="40"/>
+  <text class="ref" x="742" y="435">R2</text>
+  <text class="ref" x="742" y="457">2.2k</text>
+
+  <!-- SDA / SCL -->
+  <path class="w" d="M330 400 H1230"/>
+  <circle class="dot" cx="620" cy="400" r="6"/>
+  <text class="net" x="900" y="390">SDA</text>
+  <path class="w" d="M330 480 H1230"/>
+  <circle class="dot" cx="720" cy="480" r="6"/>
+  <text class="net" x="900" y="470">SCL</text>
+
+  <!-- PWR_EN: GP14 -> R3 1k -> PWR_EN, R4 100k to GND -->
+  <path class="w" d="M330 580 H560 M640 580 H1230"/>
+  <rect class="part" x="560" y="570" width="80" height="20"/>
+  <text class="ref" x="600" y="560" text-anchor="middle">R3 1k</text>
+  <text class="net" x="1000" y="570">PWR_EN</text>
+  <circle class="dot" cx="900" cy="580" r="6"/>
+  <path class="w" d="M900 580 V610 M900 650 V690"/>
+  <rect class="part" x="890" y="610" width="20" height="40"/>
+  <text class="ref" x="922" y="625">R4</text>
+  <text class="ref" x="922" y="647">100k</text>
+
+  <!-- GND, HSA to GND -->
+  <path class="w" d="M330 690 H1230"/>
+  <text class="net" x="400" y="680">GND</text>
+  <circle class="dot" cx="900" cy="690" r="6"/>
+  <circle class="dot" cx="1150" cy="690" r="6"/>
+  <path class="w" d="M1230 640 H1150 V690"/>
+  <circle class="dot" cx="500" cy="690" r="6"/>
+  <path class="w" d="M500 690 V720 M484 720 H516 M490 728 H510 M496 736 H504"/>
+
+  <!-- PWR_GOOD not connected -->
+  <path class="w" d="M1230 740 H1190"/>
+  <path d="M1178 728 L1202 752 M1202 728 L1178 752" stroke="#c2362f" stroke-width="3"/>
+  <text class="ref" x="1170" y="747" text-anchor="end">NC</text>
+
+  <!-- Notes -->
+  <rect x="80" y="820" width="1450" height="140" rx="8" fill="#f4f6fa" stroke="#c9d3e3"/>
+  <text class="title" x="100" y="855" style="font-size:20px">SPD Reader/Writer – RP2040 · DDR5 UDIMM wiring</text>
+  <text class="note" x="100" y="885">• Insert or remove the module only with USB unplugged. Pin numbers: Pico physical pins / DDR5 slot pins.</text>
+  <text class="note" x="100" y="910">• HSA tied to GND = offline mode: write protection (RSWP) can be cleared. PWR_GOOD is not needed.</text>
+  <text class="note" x="100" y="935">• PWR_EN is held LOW by default (PMIC regulators off, enough for SPD access) – see SpdReaderWriterSettings.h.</text>
+</svg>

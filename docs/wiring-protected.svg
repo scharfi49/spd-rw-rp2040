@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" font-family="Helvetica, Arial, sans-serif">
+  <style>
+    .w { stroke: #1f5f99; stroke-width: 3; fill: none; }
+    .box { fill: #fbf8ea; stroke: #7a2b2b; stroke-width: 3; }
+    .part { fill: #ffffff; stroke: #7a2b2b; stroke-width: 3; }
+    .pin { font-size: 20px; fill: #1d1d1b; }
+    .net { font-size: 18px; fill: #1f5f99; font-weight: bold; }
+    .ref { font-size: 18px; fill: #7a2b2b; }
+    .title { font-size: 26px; font-weight: bold; fill: #1d1d1b; }
+    .note { font-size: 18px; fill: #3a3a36; }
+    .dot { fill: #1f5f99; }
+  </style>
+  <rect width="1600" height="1000" fill="#ffffff"/>
+
+  <!-- Raspberry Pi Pico -->
+  <rect class="box" x="80" y="120" width="250" height="660" rx="8"/>
+  <text class="title" x="205" y="105" text-anchor="middle">Raspberry Pi Pico</text>
+  <text class="pin" x="318" y="187" text-anchor="end">VBUS (40)</text>
+  <text class="pin" x="318" y="307" text-anchor="end">3V3 OUT (36)</text>
+  <text class="pin" x="318" y="407" text-anchor="end">GP4 (6)</text>
+  <text class="pin" x="318" y="487" text-anchor="end">GP5 (7)</text>
+  <text class="pin" x="318" y="587" text-anchor="end">GP14 (19)</text>
+  <text class="pin" x="318" y="697" text-anchor="end">GND (38)</text>
+  <text class="note" x="100" y="760">USB → computer</text>
+
+  <!-- DDR5 UDIMM -->
+  <rect class="box" x="1230" y="120" width="300" height="660" rx="8"/>
+  <text class="title" x="1380" y="105" text-anchor="middle">DDR5 UDIMM slot</text>
+  <text class="pin" x="1242" y="187">VIN_BULK (1, 145, 146)</text>
+  <text class="pin" x="1242" y="407">HSDA (5)</text>
+  <text class="pin" x="1242" y="487">HSCL (4)</text>
+  <text class="pin" x="1242" y="587">PWR_EN (151)</text>
+  <text class="pin" x="1242" y="647">HSA (148)</text>
+  <text class="pin" x="1242" y="697">VSS (6, 8, 150, 153…)</text>
+  <text class="pin" x="1242" y="747">PWR_GOOD (147)</text>
+
+  <!-- VBUS -> R6 sense -> Q1 P-MOSFET -> VIN_BULK; Q2 PNP limits the current -->
+  <path class="w" d="M330 180 H800 M860 180 H920 M1030 180 H1230"/>
+  <text class="net" x="350" y="170">+5V VBUS</text>
+  <text class="net" x="1040" y="165" style="font-size:16px">+5V limited → VIN_BULK</text>
+  <rect class="part" x="800" y="170" width="60" height="20"/>
+  <text class="ref" x="830" y="160" text-anchor="middle">R6 4.7 Ω</text>
+  <rect class="part" x="920" y="145" width="110" height="70" rx="4"/>
+  <text class="ref" x="975" y="133" text-anchor="middle">Q1 AO3401A (P-MOSFET)</text>
+  <text class="pin" x="928" y="187" style="font-size:16px">S</text>
+  <text class="pin" x="1022" y="187" style="font-size:16px" text-anchor="end">D</text>
+  <text class="pin" x="975" y="208" style="font-size:16px" text-anchor="middle">G</text>
+  <circle class="dot" cx="780" cy="180" r="6"/>
+  <circle class="dot" cx="900" cy="180" r="6"/>
+  <path class="w" d="M780 180 V260 H790 M900 180 V260 H870"/>
+  <rect class="part" x="790" y="235" width="80" height="85" rx="4"/>
+  <text class="pin" x="797" y="266" style="font-size:16px">E</text>
+  <text class="pin" x="863" y="266" style="font-size:16px" text-anchor="end">B</text>
+  <text class="pin" x="863" y="306" style="font-size:16px" text-anchor="end">C</text>
+  <text class="ref" x="830" y="342" text-anchor="middle">Q2 BC857</text>
+  <text class="ref" x="830" y="362" text-anchor="middle">(PNP)</text>
+  <path class="w" d="M870 300 H975 V215"/>
+  <circle class="dot" cx="975" cy="300" r="6"/>
+  <path class="w" d="M975 300 V312 M975 346 V352 M959 352 H991 M965 360 H985 M971 368 H979"/>
+  <rect class="part" x="965" y="312" width="20" height="34"/>
+  <text class="ref" x="955" y="335" text-anchor="end">R7 10k</text>
+
+  <!-- C1, C2 and the "5V OK" LED on VIN_BULK -->
+  <circle class="dot" cx="1070" cy="180" r="6"/>
+  <circle class="dot" cx="1130" cy="180" r="6"/>
+  <circle class="dot" cx="1190" cy="180" r="6"/>
+  <path class="w" d="M1070 180 V228 M1070 242 V280 M1130 180 V228 M1130 242 V280"/>
+  <path class="w" d="M1050 228 H1090 M1050 242 H1090 M1110 228 H1150 M1110 242 H1150" stroke="#7a2b2b"/>
+  <path class="w" d="M1054 280 H1086 M1060 288 H1080 M1066 296 H1074 M1114 280 H1146 M1120 288 H1140 M1126 296 H1134"/>
+  <path class="w" d="M1190 180 V205"/>
+  <path d="M1178 205 H1202 L1190 223 Z" fill="none" stroke="#1f8a4c" stroke-width="3"/>
+  <path d="M1178 223 H1202" stroke="#1f8a4c" stroke-width="3"/>
+  <path class="w" d="M1190 223 V232 M1190 262 V272 M1174 272 H1206 M1180 280 H1200 M1186 288 H1194"/>
+  <rect class="part" x="1180" y="232" width="20" height="30"/>
+  <text class="ref" x="1070" y="318" text-anchor="middle" style="font-size:15px">C1</text>
+  <text class="ref" x="1070" y="336" text-anchor="middle" style="font-size:15px">10 µF</text>
+  <text class="ref" x="1130" y="318" text-anchor="middle" style="font-size:15px">C2</text>
+  <text class="ref" x="1130" y="336" text-anchor="middle" style="font-size:15px">100 nF</text>
+  <text class="ref" x="1190" y="318" text-anchor="middle" style="font-size:15px">D1 5V OK</text>
+  <text class="ref" x="1190" y="336" text-anchor="middle" style="font-size:15px">R5 1k</text>
+
+  <!-- 3V3 rail and I2C pull-ups -->
+  <path class="w" d="M330 300 H720"/>
+  <text class="net" x="350" y="290">+3.3V</text>
+  <circle class="dot" cx="620" cy="300" r="6"/>
+  <path class="w" d="M620 300 V330 M620 370 V400"/>
+  <rect class="part" x="610" y="330" width="20" height="40"/>
+  <text class="ref" x="600" y="345" text-anchor="end">R1</text>
+  <text class="ref" x="600" y="367" text-anchor="end">2.2k</text>
+  <path class="w" d="M720 300 V420 M720 460 V480"/>
+  <rect class="part" x="710" y="420" width="20" height="40"/>
+  <text class="ref" x="742" y="435">R2</text>
+  <text class="ref" x="742" y="457">2.2k</text>
+
+  <!-- SDA / SCL -->
+  <path class="w" d="M330 400 H1230"/>
+  <circle class="dot" cx="620" cy="400" r="6"/>
+  <text class="net" x="900" y="390">SDA</text>
+  <path class="w" d="M330 480 H1230"/>
+  <circle class="dot" cx="720" cy="480" r="6"/>
+  <text class="net" x="900" y="470">SCL</text>
+
+  <!-- PWR_EN: GP14 -> R3 1k -> PWR_EN, R4 100k to GND -->
+  <path class="w" d="M330 580 H560 M640 580 H1230"/>
+  <rect class="part" x="560" y="570" width="80" height="20"/>
+  <text class="ref" x="600" y="560" text-anchor="middle">R3 1k</text>
+  <text class="net" x="1000" y="570">PWR_EN</text>
+  <circle class="dot" cx="900" cy="580" r="6"/>
+  <path class="w" d="M900 580 V610 M900 650 V690"/>
+  <rect class="part" x="890" y="610" width="20" height="40"/>
+  <text class="ref" x="922" y="625">R4</text>
+  <text class="ref" x="922" y="647">100k</text>
+
+  <!-- GND, HSA to GND -->
+  <path class="w" d="M330 690 H1230"/>
+  <text class="net" x="400" y="680">GND</text>
+  <circle class="dot" cx="900" cy="690" r="6"/>
+  <circle class="dot" cx="1150" cy="690" r="6"/>
+  <path class="w" d="M1230 640 H1150 V690"/>
+  <circle class="dot" cx="500" cy="690" r="6"/>
+  <path class="w" d="M500 690 V720 M484 720 H516 M490 728 H510 M496 736 H504"/>
+
+  <!-- PWR_GOOD not connected -->
+  <path class="w" d="M1230 740 H1190"/>
+  <path d="M1178 728 L1202 752 M1202 728 L1178 752" stroke="#c2362f" stroke-width="3"/>
+  <text class="ref" x="1170" y="747" text-anchor="end">NC</text>
+
+  <!-- Notes -->
+  <rect x="80" y="820" width="1450" height="140" rx="8" fill="#f4f6fa" stroke="#c9d3e3"/>
+  <text class="title" x="100" y="855" style="font-size:20px">SPD Reader/Writer – RP2040 · DDR5 UDIMM wiring (with MOSFET current limiter)</text>
+  <text class="note" x="100" y="885">• Q1 + Q2 limit the current: above ≈ 0.65 V / R6 (≈ 140 mA with 4.7 Ω) Q2 turns on and throttles Q1. D1 goes dark when the module is shorted.</text>
+  <text class="note" x="100" y="910">• It limits, it does not cut off: on a short Q1 dissipates ≈ 0.7 W and gets warm – unplug USB. More current needed (PWR_EN HIGH)? R6 = 2.2 Ω (≈ 300 mA).</text>
+  <text class="note" x="100" y="935">• Rest as in the basic wiring: HSA to GND (offline mode), PWR_GOOD not connected, PWR_EN LOW by default. Insert modules only with USB unplugged.</text>
+</svg>
