@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+## [1.1.0] – 2026-12-04
+
 ### Added
 - PMIC diagnostics (`tools/pmic.py`): PMIC presence, VIN_BULK and LDO voltages, VDD/VDDQ/VPP rail voltages
   from the PMIC ADC, power-good, over-/under-voltage, current-limit and temperature flags, and the persistent
@@ -25,5 +27,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
   wiring schematics (basic and with a MOSFET current limiter), SPD dumps, DDR5SPDEditor submodule, CI build
   with a prebuilt `.uf2` attached to releases.
 
-[Unreleased]: https://github.com/scharfi49/spd-rw-rp2040/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/scharfi49/spd-rw-rp2040/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/scharfi49/spd-rw-rp2040/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/scharfi49/spd-rw-rp2040/releases/tag/v1.0.0
