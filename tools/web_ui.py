@@ -25,6 +25,7 @@ import serial.tools.list_ports
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from i18n import DEFAULT_LANG, LANGS, Msg, norm_lang, t  # noqa: E402
+import pmic  # noqa: E402
 from spd_decode import decode  # noqa: E402
 from spd_tool import SpdError, SpdRw  # noqa: E402
 
@@ -209,6 +210,39 @@ def api_regs(_, __):
     return device.run(fn)
 
 
+def api_pmic(body, lang):
+    # Optionally switch the PMIC regulators on for the measurement only
+    power = bool(body.get("power"))
+
+    def fn(d):
+        hub = device.first_addr(d)
+        if power:
+            if not d.pwr_en(True):
+                d.pwr_en(False)
+                raise Msg("err_pwr_en")
+            log.add("WARN", "pwr_en_set", state="ON")
+            time.sleep(0.3)  # regulator soft start
+        try:
+            m = pmic.measure(d, hub)
+        finally:
+            if power:
+                d.pwr_en(False)
+                log.add("INFO", "pwr_en_set", state="OFF")
+        verdict = pmic.decode(m)[0]
+        log.add("OK" if verdict["status"] != "bad" else "ERROR", "pmic_done",
+                addr=f"{m['addr']:02X}", verdict=verdict["value"])
+        return {"fields": pmic.decode(m, lang), "raw": m}
+    return device.run(fn)
+
+
+def api_pmic_decode(body, lang):
+    # Translate an earlier measurement again (JSON turned register numbers into strings)
+    m = dict(body["raw"])
+    if "regs" in m:
+        m["regs"] = {int(k): v for k, v in m["regs"].items()}
+    return {"fields": pmic.decode(m, lang)}
+
+
 def api_rswp(_, __):
     def fn(d):
         a = device.first_addr(d)
@@ -270,6 +304,8 @@ ROUTES = {
     ("GET", "/api/read"): api_read,
     ("POST", "/api/decode"): api_decode,
     ("GET", "/api/regs"): api_regs,
+    ("POST", "/api/pmic"): api_pmic,
+    ("POST", "/api/pmic/decode"): api_pmic_decode,
     ("GET", "/api/rswp"): api_rswp,
     ("POST", "/api/rswp/set"): api_rswp_set,
     ("POST", "/api/rswp/clear"): api_rswp_clear,

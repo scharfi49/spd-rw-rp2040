@@ -13,7 +13,8 @@
    - no AVR TWI registers (DDR4 page read goes through Wire),
    - timeouts instead of endless loops when there is no ACK,
    - optional VHV/SA1 pins (-1 = not present, DDR5-only board),
-   - PWR_EN control (GP14).
+   - PWR_EN control (GP14), also at runtime: PinControl with pin 2
+     (Enable/Disable/Get) - an extension, unused by the desktop application.
 */
 
 #include <Wire.h>
@@ -149,6 +150,7 @@ enum pin {
   HV_FEEDBACK = -1,
   HV_SWITCH,
   SA1_SWITCH,
+  PWR_EN_SWITCH,  // RP2040 port extension: PMIC enable (PWR_EN, pin 151)
 };
 
 typedef struct {
@@ -668,6 +670,21 @@ void cmdPinControl() {
       Respond(0);
     }
   }
+  else if (pinNum == PWR_EN_SWITCH) {
+    if (PWR_EN_PIN < 0) {
+      Respond(false);  // PWR_EN is not wired to a GPIO
+    }
+    else if (state == Command::Enable || state == Command::Disable) {
+      digitalWrite(PWR_EN_PIN, state);
+      Respond(digitalRead(PWR_EN_PIN) == state);
+    }
+    else if (state == Command::Get) {
+      Respond(digitalRead(PWR_EN_PIN) == HIGH);
+    }
+    else {
+      Respond(false);
+    }
+  }
   else {
     Respond(false);
   }
@@ -1163,6 +1180,9 @@ bool getConfigPin(int pin) {
 // Reset config pins w/ feedback (absent pins count as OK)
 bool resetPins() {
   bool ok = true;
+
+  // PWR_EN back to its safe default (PMIC regulators off by default)
+  pinWrite(PWR_EN_PIN, PWR_EN_STATE);
 
   if (hvAvailable()) {
     ok = ok && setHighVoltage(ConfigPin[HV_SWITCH].defaultState);

@@ -39,7 +39,7 @@
   <text class="net" x="350" y="170">+5V VBUS</text>
   <text class="net" x="1040" y="165" style="font-size:16px">+5V limited → VIN_BULK</text>
   <rect class="part" x="800" y="170" width="60" height="20"/>
-  <text class="ref" x="830" y="160" text-anchor="middle">R6 4.7 Ω</text>
+  <text class="ref" x="830" y="160" text-anchor="middle">R6 2.2 Ω</text>
   <rect class="part" x="920" y="145" width="110" height="70" rx="4"/>
   <text class="ref" x="975" y="133" text-anchor="middle">Q1 AO3401A (P-MOSFET)</text>
   <text class="pin" x="928" y="187" style="font-size:16px">S</text>
@@ -128,7 +128,7 @@
   <!-- Notes -->
   <rect x="80" y="820" width="1450" height="140" rx="8" fill="#f4f6fa" stroke="#c9d3e3"/>
   <text class="title" x="100" y="855" style="font-size:20px">SPD Reader/Writer – RP2040 · DDR5 UDIMM wiring (with MOSFET current limiter)</text>
-  <text class="note" x="100" y="885">• Q1 + Q2 limit the current: above ≈ 0.65 V / R6 (≈ 140 mA with 4.7 Ω) Q2 turns on and throttles Q1. D1 goes dark when the module is shorted.</text>
-  <text class="note" x="100" y="910">• It limits, it does not cut off: on a short Q1 dissipates ≈ 0.7 W and gets warm – unplug USB. More current needed (PWR_EN HIGH)? R6 = 2.2 Ω (≈ 300 mA).</text>
+  <text class="note" x="100" y="885">• Q1 + Q2 limit the current: above ≈ 0.65 V / R6 (≈ 300 mA with 2.2 Ω) Q2 turns on and throttles Q1. D1 goes dark when the module is shorted.</text>
+  <text class="note" x="100" y="910">• It limits, it does not cut off: on a short Q1 dissipates ≈ 1.3 W and gets hot within seconds – unplug USB at once. 300 mA covers the PMIC test.</text>
   <text class="note" x="100" y="935">• Rest as in the basic wiring: HSA to GND (offline mode), PWR_GOOD not connected, PWR_EN LOW by default. Insert modules only with USB unplugged.</text>
 </svg>

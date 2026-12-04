@@ -9,6 +9,8 @@ Examples:
   python3 spd_tool.py /dev/cu.usbmodem1101 info
   python3 spd_tool.py /dev/cu.usbmodem1101 dump module.bin
   python3 spd_tool.py /dev/cu.usbmodem1101 regs
+  python3 spd_tool.py /dev/cu.usbmodem1101 pmic          (PMIC status, regulators as they are)
+  python3 spd_tool.py /dev/cu.usbmodem1101 pmic on       (switch PWR_EN on, measure, switch off)
   python3 spd_tool.py /dev/cu.usbmodem1101 write module.bin      (careful!)
 """
 import os
@@ -24,9 +26,11 @@ from i18n import Msg  # noqa: E402
 GET, DISABLE, ENABLE = 0xFF, 0, 1
 READ_BYTE, WRITE_BYTE, WRITE_PAGE = 2, 3, 4
 DDR5_DETECT, SPD5_HUB_REG, SIZE, SCAN_BUS = 7, 8, 9, 10
+PROBE_ADDRESS, PIN_CONTROL = 12, 13
 RSWP, RSWP_REPORT, VERSION, TEST = 15, 17, 18, 19
 
 SIZES = {0: 0, 1: 256, 2: 512, 3: 1024}
+PIN_PWR_EN = 2  # PinControl pin number of PWR_EN (RP2040 firmware extension)
 
 
 class SpdError(Msg):
@@ -91,6 +95,18 @@ class SpdRw:
         for off in range(0, size, 32):
             data += self.read(addr, off, min(32, size - off))
         return bytes(data)
+
+    def write_byte(self, addr, offset, value):
+        return self.cmd([WRITE_BYTE, addr, offset >> 8, offset & 0xFF, value]) == b"\x01"
+
+    def probe(self, addr):
+        return self.cmd([PROBE_ADDRESS, addr]) == b"\x01"
+
+    def pwr_en(self, state=None):
+        """Returns the PWR_EN state; with state=True/False switches it first."""
+        if state is not None:
+            self.cmd([PIN_CONTROL, PIN_PWR_EN, ENABLE if state else DISABLE])
+        return self.cmd([PIN_CONTROL, PIN_PWR_EN, GET]) == b"\x01"
 
     def write_page(self, addr, offset, chunk):
         hdr = [WRITE_PAGE, addr, offset >> 8, offset & 0xFF, len(chunk)]
@@ -170,6 +186,20 @@ def main():
                  0x0C: "MR12 WP 0-7", 0x0D: "MR13 WP 8-15", 0x30: "MR48 status"}
         for reg, name in names.items():
             print(f"{name:14s} = 0x{dev.hub_reg(addr, reg):02X}")
+
+    elif action == "pmic":
+        import pmic
+        turn_on = len(sys.argv) > 3 and sys.argv[3] == "on"
+        if turn_on:
+            dev.pwr_en(True)
+            time.sleep(0.3)  # regulator soft start
+        try:
+            m = pmic.measure(dev, addr)
+        finally:
+            if turn_on:
+                dev.pwr_en(False)
+        for f in pmic.decode(m):
+            print(f"{f['label']}: {f['value']}")
 
     elif action == "write":
         src = sys.argv[3]

@@ -22,8 +22,9 @@ SPD-RW desktop application on Windows.
   - SPD5 hub registers,
   - write protection (RSWP): view, lock blocks, clear protection,
   - writing a `.bin` file to the module (changed pages only + verification),
+  - PMIC diagnostics: rail voltages, power-good and fault flags, error log (see [PMIC diagnostics](#pmic-diagnostics)),
   - live log: USB traffic (TX/RX), I²C alerts, errors.
-- CLI: `tools/spd_tool.py` (info, dump, regs, write).
+- CLI: `tools/spd_tool.py` (info, dump, regs, pmic, write).
 - SPD editing with [DDR5SPDEditor](https://github.com/edlf/DDR5SPDEditor) (git submodule).
 
 ## Repository layout
@@ -33,10 +34,12 @@ SPD-RW desktop application on Windows.
 | `tools/web_ui.py`, `tools/web/` | Local web UI (Python standard library + pyserial) |
 | `tools/spd_tool.py` | Serial protocol client and CLI |
 | `tools/spd_decode.py` | DDR5 SPD decoder (JESD400-5) |
+| `tools/pmic.py` | DDR5 PMIC diagnostics (JEDEC PMIC register map) |
 | `tools/i18n.py` | Message translations (English base, Polish) |
 | `external/DDR5SPDEditor/` | DDR5 SPD/XMP/EXPO editor (submodule) |
 | `spd-dumps/` | SPD images sorted by retail module ([list](spd-dumps/README.md)) |
 | `docs/` | Wiring schematics (PNG + SVG source) |
+| `CHANGELOG.md` | Release notes |
 
 ## What you need
 | Qty | Part |
@@ -75,7 +78,7 @@ Insert or remove the module only with USB unplugged. Pin settings are in
 
 ### Optional: short-circuit protection
 For those who want it: a simple current limiter made of a P-MOSFET and a PNP transistor between VBUS and
-VIN_BULK. When the current through R6 exceeds ≈ 0.65 V / R6 (≈ 140 mA with 4.7 Ω), Q2 turns on and throttles
+VIN_BULK. When the current through R6 exceeds ≈ 0.65 V / R6 (≈ 300 mA with 2.2 Ω), Q2 turns on and throttles
 Q1, so a shorted module cannot pull the full USB current. The green LED D1 goes dark on a short.
 The firmware needs no changes.
 
@@ -83,13 +86,13 @@ The firmware needs no changes.
 |---|---|---|
 | Q1 | AO3401A (P-MOSFET, SOT-23) | any logic-level P-MOSFET, V<sub>DS</sub> ≥ 20 V, I<sub>D</sub> ≥ 1 A |
 | Q2 | BC857 (PNP, SOT-23) | or BC557 / 2N3906 |
-| R6 | 4.7 Ω, 0.25 W | sets the limit: I ≈ 0.65 V / R6; 2.2 Ω ≈ 300 mA |
+| R6 | 2.2 Ω, 0.5 W | sets the limit: I ≈ 0.65 V / R6 (≈ 300 mA) – enough for the PMIC test with regulators on; 4.7 Ω ≈ 140 mA for SPD access only |
 | R7 | 10k | keeps Q1 on |
 | D1 + R5 | LED + 1k | “5V OK” indicator, optional |
 
-It is a limiter, not an electronic fuse: during a short Q1 dissipates ≈ 0.7 W, so unplug USB when D1 goes
-dark. If a module is not detected with the limiter, try R6 = 2.2 Ω. Alternatives: a current-limited power
-switch IC (e.g. AP2553) or a 0.5 A PTC fuse.
+It is a limiter, not an electronic fuse: during a short Q1 dissipates ≈ 1.3 W and a SOT-23 part gets hot
+within seconds, so unplug USB as soon as D1 goes dark (or use a larger P-MOSFET, e.g. AO4407A in SO-8).
+Alternatives: a current-limited power switch IC (e.g. AP2553) or a 0.5 A PTC fuse.
 
 ![Wiring with short-circuit protection](docs/wiring-protected.png)
 
@@ -144,9 +147,26 @@ Replace `/dev/cu.usbmodem1101` with your port (see [Flashing the firmware](#flas
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 info
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 dump module.bin
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 regs
+.venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 pmic
+.venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 pmic on
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 write module.bin
 .venv/bin/python tools/spd_decode.py module.bin [en|pl]
 ```
+
+## PMIC diagnostics
+The programmer cannot test the DRAM chips (that needs a memory controller – use MemTest86 in a PC),
+but it can check the module's power section, the most common DDR5 failure:
+- **Read** (`pmic`): PMIC answers on I²C, VIN_BULK, the 1.8 V / 1.0 V LDOs, temperature,
+  and the persistent error log of the previous power cycle. Regulators stay off.
+- **Test with regulators on** (`pmic on`): sets PWR_EN high for about a second, measures
+  VDD (SWA), VDDQ (SWB) and VPP (SWC) with the PMIC's ADC, reads power-good, over-/under-voltage
+  and current-limit flags, then switches PWR_EN off again. A current-limit or under-voltage flag
+  usually means a shorted rail (capacitor or DRAM chip).
+
+PWR_EN is driven by GP14 through R3. With the regulators on the module draws more current from USB – the optional
+current limiter with R6 = 2.2 Ω (≈ 300 mA) allows it; with a smaller limit (e.g. 4.7 Ω) bridge R6 for the test.
+Register layout follows the JEDEC client PMIC map (checked against a public FP9968 datasheet); the ADC is read
+through R30/R31, which may be written in secure mode.
 
 ## Editing SPD (DDR5SPDEditor)
 ```

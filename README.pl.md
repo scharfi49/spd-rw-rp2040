@@ -22,8 +22,9 @@ SPD-RW na Windows.
   - rejestry huba SPD5,
   - ochrona zapisu (RSWP): podgląd, blokowanie bloków, zdejmowanie ochrony,
   - zapis pliku `.bin` do kości (tylko zmienione strony + weryfikacja),
+  - diagnostyka PMIC: napięcia szyn, flagi power-good i błędów, dziennik błędów (patrz [Diagnostyka PMIC](#diagnostyka-pmic)),
   - log na żywo: ruch USB (TX/RX), alerty I²C, błędy.
-- CLI: `tools/spd_tool.py` (info, dump, regs, write).
+- CLI: `tools/spd_tool.py` (info, dump, regs, pmic, write).
 - Edycja SPD w [DDR5SPDEditor](https://github.com/edlf/DDR5SPDEditor) (submoduł git).
 
 ## Struktura repozytorium
@@ -33,10 +34,12 @@ SPD-RW na Windows.
 | `tools/web_ui.py`, `tools/web/` | Lokalny interfejs WWW (biblioteka standardowa Pythona + pyserial) |
 | `tools/spd_tool.py` | Klient protokołu i CLI |
 | `tools/spd_decode.py` | Dekoder DDR5 SPD (JESD400-5) |
+| `tools/pmic.py` | Diagnostyka PMIC DDR5 (mapa rejestrów PMIC JEDEC) |
 | `tools/i18n.py` | Tłumaczenia komunikatów (bazowo angielski, polski) |
 | `external/DDR5SPDEditor/` | Edytor DDR5 SPD/XMP/EXPO (submoduł) |
 | `spd-dumps/` | Wsady SPD według modułów ze sprzedaży ([lista](spd-dumps/README.md)) |
 | `docs/` | Schematy połączeń (PNG + źródło SVG) |
+| `CHANGELOG.md` | Historia zmian (po angielsku) |
 
 ## Potrzebne elementy
 | Ilość | Element |
@@ -75,20 +78,20 @@ Kość wkładaj i wyjmuj tylko przy odłączonym USB. Ustawienia pinów są w
 
 ### Opcjonalnie: zabezpieczenie przeciwzwarciowe
 Dla chętnych: prosty ogranicznik prądu na P-MOSFET i tranzystorze PNP między VBUS a VIN_BULK. Gdy prąd
-przez R6 przekroczy ≈ 0,65 V / R6 (≈ 140 mA przy 4,7 Ω), Q2 się otwiera i przymyka Q1, więc zwarta kość nie
+przez R6 przekroczy ≈ 0,65 V / R6 (≈ 300 mA przy 2,2 Ω), Q2 się otwiera i przymyka Q1, więc zwarta kość nie
 pobierze pełnego prądu z USB. Zielona dioda D1 gaśnie przy zwarciu. Firmware nie wymaga zmian.
 
 | Element | Wartość | Uwagi |
 |---|---|---|
 | Q1 | AO3401A (P-MOSFET, SOT-23) | dowolny P-MOSFET sterowany logiką, V<sub>DS</sub> ≥ 20 V, I<sub>D</sub> ≥ 1 A |
 | Q2 | BC857 (PNP, SOT-23) | albo BC557 / 2N3906 |
-| R6 | 4,7 Ω, 0,25 W | ustala limit: I ≈ 0,65 V / R6; 2,2 Ω ≈ 300 mA |
+| R6 | 2,2 Ω, 0,5 W | ustala limit: I ≈ 0,65 V / R6 (≈ 300 mA) – wystarcza do testu PMIC z włączonymi regulatorami; 4,7 Ω ≈ 140 mA tylko do obsługi SPD |
 | R7 | 10k | utrzymuje Q1 włączony |
 | D1 + R5 | LED + 1k | wskaźnik „5V OK”, opcjonalny |
 
-To ogranicznik, a nie bezpiecznik elektroniczny: przy zwarciu Q1 wydziela ≈ 0,7 W, więc odłącz USB, gdy D1
-zgaśnie. Jeśli kość nie jest wykrywana z ogranicznikiem, spróbuj R6 = 2,2 Ω. Alternatywy: scalony klucz
-z ograniczeniem prądu (np. AP2553) albo bezpiecznik PTC 0,5 A.
+To ogranicznik, a nie bezpiecznik elektroniczny: przy zwarciu Q1 wydziela ≈ 1,3 W i element w SOT-23 nagrzewa
+się w kilka sekund, więc odłącz USB od razu, gdy D1 zgaśnie (albo użyj większego P-MOSFET-a, np. AO4407A w SO-8).
+Alternatywy: scalony klucz z ograniczeniem prądu (np. AP2553) albo bezpiecznik PTC 0,5 A.
 
 ![Schemat z zabezpieczeniem przeciwzwarciowym](docs/wiring-protected.png)
 
@@ -143,9 +146,26 @@ Zamień `/dev/cu.usbmodem1101` na swój port (patrz [Wgrywanie firmware](#wgrywa
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 info
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 dump modul.bin
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 regs
+.venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 pmic
+.venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 pmic on
 .venv/bin/python tools/spd_tool.py /dev/cu.usbmodem1101 write modul.bin
 .venv/bin/python tools/spd_decode.py modul.bin pl
 ```
+
+## Diagnostyka PMIC
+Programator nie przetestuje kości DRAM (do tego potrzebny jest kontroler pamięci – użyj MemTest86 w PC),
+ale sprawdzi sekcję zasilania modułu, która w DDR5 psuje się najczęściej:
+- **Odczytaj** (`pmic`): czy PMIC odpowiada na I²C, VIN_BULK, LDO 1,8 V / 1,0 V, temperatura
+  i trwały dziennik błędów z poprzedniego zasilania. Regulatory pozostają wyłączone.
+- **Test z włączonymi regulatorami** (`pmic on`): na ok. sekundę ustawia PWR_EN w stan wysoki, mierzy
+  ADC-em PMIC napięcia VDD (SWA), VDDQ (SWB) i VPP (SWC), czyta flagi power-good, przepięcia/podnapięcia
+  i limitu prądu, po czym wyłącza PWR_EN. Flaga limitu prądu lub podnapięcia zwykle oznacza zwarcie
+  szyny (kondensator albo kość DRAM).
+
+PWR_EN jest sterowany z GP14 przez R3. Przy włączonych regulatorach moduł pobiera więcej prądu z USB – opcjonalny
+ogranicznik z R6 = 2,2 Ω (≈ 300 mA) na to pozwala; przy mniejszym limicie (np. 4,7 Ω) zmostkuj R6 na czas testu.
+Układ rejestrów według mapy PMIC JEDEC dla modułów klienckich (sprawdzony z publicznym datasheetem FP9968);
+ADC czytany przez R30/R31, które można zapisywać w trybie secure.
 
 ## Edycja SPD (DDR5SPDEditor)
 ```

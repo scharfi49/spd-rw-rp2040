@@ -116,6 +116,14 @@ label.chk { display: flex; gap: 6px; align-items: center; color: var(--muted); f
     </section>
 
     <section>
+      <h2><span data-i18n="secPmic"></span> <span class="spacer"></span>
+        <button id="btnPmic" data-need-conn data-i18n="read"></button>
+        <button id="btnPmicPower" class="danger" data-need-conn data-i18n="pmicPowerTest"></button></h2>
+      <dl class="kv" id="pmic"><dd class="empty" data-i18n="noData"></dd></dl>
+      <p class="note" data-i18n="pmicNote"></p>
+    </section>
+
+    <section>
       <h2><span data-i18n="secRswp"></span> <span class="spacer"></span>
         <button id="btnRswp" data-need-conn data-i18n="read"></button>
         <button id="btnRswpClear" class="danger" data-need-conn data-i18n="clearAll"></button>
@@ -174,6 +182,9 @@ const I18N = {
     written: "Wrote {pages} pages, verification OK",
     reg0: "type (MSB)", reg1: "type (LSB)", reg11: "page", reg12: "WP blocks 0-7",
     reg13: "WP blocks 8-15", reg18: "configuration", reg48: "status", reg52: "errors",
+    secPmic: "PMIC (module power)", pmicPowerTest: "Test with regulators on",
+    pmicNote: "“Read” checks the PMIC with its regulators off (safe). “Test with regulators on” sets PWR_EN high for a moment, measures VDD, VDDQ and VPP, then switches them off again. The module then draws more current from USB: the optional current limiter with R6 = 2.2 Ω (≈ 300 mA) allows it; with a smaller limit bridge R6 for the test.",
+    confirmPmicPower: "Switch the module PMIC regulators on for the measurement (about 1 s)?",
   },
   pl: {
     _name: "Polski",
@@ -198,6 +209,9 @@ const I18N = {
     written: "Zapisano {pages} stron, weryfikacja OK",
     reg0: "typ (MSB)", reg1: "typ (LSB)", reg11: "strona", reg12: "WP bloki 0-7",
     reg13: "WP bloki 8-15", reg18: "konfiguracja", reg48: "status", reg52: "błędy",
+    secPmic: "PMIC (zasilanie modułu)", pmicPowerTest: "Test z włączonymi regulatorami",
+    pmicNote: "„Odczytaj” sprawdza PMIC przy wyłączonych regulatorach (bezpiecznie). „Test z włączonymi regulatorami” na chwilę ustawia PWR_EN w stan wysoki, mierzy VDD, VDDQ i VPP i znowu je wyłącza. Moduł pobiera wtedy więcej prądu z USB: opcjonalny ogranicznik z R6 = 2,2 Ω (≈ 300 mA) na to pozwala; przy mniejszym limicie zmostkuj R6 na czas testu.",
+    confirmPmicPower: "Włączyć regulatory PMIC modułu na czas pomiaru (ok. 1 s)?",
   },
 };
 const BASE_LANG = "en";
@@ -216,7 +230,7 @@ function tr(key, params = {}) {
 
 const $ = id => document.getElementById(id);
 let connected = false, port = null, lastLogId = 0, lastDump = null, fileData = null, fileName = null;
-let lastInfo = null, lastDecoded = null, lastRegs = null, lastBlocks = null;
+let lastInfo = null, lastDecoded = null, lastRegs = null, lastBlocks = null, lastPmic = null;
 
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
@@ -373,6 +387,7 @@ async function setLang(code) {
     lastDecoded = (await api("/api/decode", {data: hex})).decoded;
     kv($("decoded"), lastDecoded);
   }
+  if (lastPmic) kv($("pmic"), (await api("/api/pmic/decode", {raw: lastPmic})).fields);
 }
 
 async function pollLog() {
@@ -434,6 +449,16 @@ $("btnSave").onclick = () => {
 $("btnRegs").onclick = e => guarded(e.target, async () => {
   lastRegs = (await api("/api/regs")).regs; renderRegs();
 });
+
+async function readPmic(power) {
+  const r = await api("/api/pmic", {power});
+  lastPmic = r.raw; kv($("pmic"), r.fields);
+}
+$("btnPmic").onclick = e => guarded(e.target, () => readPmic(false));
+$("btnPmicPower").onclick = e => {
+  if (!confirm(tr("confirmPmicPower"))) return;
+  guarded(e.target, () => readPmic(true));
+};
 
 $("btnRswp").onclick = e => guarded(e.target, readRswp);
 $("btnRswpClear").onclick = e => {
